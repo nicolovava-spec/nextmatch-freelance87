@@ -1,5 +1,5 @@
 
-name: Build NextMatch Android APK 0.9.1
+name: Build NextMatch Android APK 0.9.2
 
 on:
   workflow_dispatch:
@@ -13,39 +13,34 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: 15859902
           packages: 'platform-tools platforms;android-35'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Extract project
         run: |
-          unzip -q NextMatch_freelance_v0.9.1_agenda_search_biometric.zip -d source
+          unzip -q NextMatch_freelance_v0.9.2_hotfix.zip -d source
           test -f source/NextMatchAndroid/settings.gradle.kts
           test -f source/NextMatchAndroid/app/build.gradle.kts
 
       - name: Verify version
         working-directory: source/NextMatchAndroid
         run: |
-          grep 'versionCode = 10' app/build.gradle.kts
-          grep 'versionName = "0.9.1"' app/build.gradle.kts
+          grep 'versionCode = 11' app/build.gradle.kts
+          grep 'versionName = "0.9.2"' app/build.gradle.kts
 
       - name: Build APK
         run: gradle --no-daemon -p source/NextMatchAndroid assembleDebug
@@ -53,8 +48,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-0.9.1
+          name: NextMatch-freelance-0.9.2
           path: source/NextMatchAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-          
