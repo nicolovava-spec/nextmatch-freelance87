@@ -1,5 +1,5 @@
 
-name: Build NextMatch Android APK 0.9.2
+name: Build NextMatch Android APK 0.9.3
 
 on:
   workflow_dispatch:
@@ -32,15 +32,14 @@ jobs:
 
       - name: Extract project
         run: |
-          unzip -q NextMatch_freelance_v0.9.2_hotfix.zip -d source
+          unzip -q NextMatch_freelance_v0.9.3_economy_layout_fix.zip -d source
           test -f source/NextMatchAndroid/settings.gradle.kts
-          test -f source/NextMatchAndroid/app/build.gradle.kts
 
       - name: Verify version
         working-directory: source/NextMatchAndroid
         run: |
-          grep 'versionCode = 11' app/build.gradle.kts
-          grep 'versionName = "0.9.2"' app/build.gradle.kts
+          grep 'versionCode = 12' app/build.gradle.kts
+          grep 'versionName = "0.9.3"' app/build.gradle.kts
 
       - name: Build APK
         run: gradle --no-daemon -p source/NextMatchAndroid assembleDebug
@@ -48,7 +47,8 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-0.9.2
+          name: NextMatch-freelance-0.9.3
           path: source/NextMatchAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+          
