@@ -27,7 +27,7 @@ jobs:
           gradle-version: '8.9'
       - name: Extract project
         run: |
-          unzip -q NextMatch_freelance_v0.9.8_sports_archive_results.zip -d source
+          unzip -q NextMatch_freelance_v0.9.8_sports_archive_visible.zip -d source
           test -f source/NextMatchAndroid/settings.gradle.kts
           test -f source/NextMatchAndroid/app/build.gradle.kts
       - name: Verify version
