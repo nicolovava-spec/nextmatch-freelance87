@@ -1,13 +1,16 @@
-name: Build NextMatch Android APK
+
+name: Build NextMatch Android APK 0.7.0
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -19,41 +22,24 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          cmdline-tools-version: 15859902
-          packages: platform-tools
+        uses: android-actions/setup-android@v3
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract NextMatch project ZIP
-        shell: bash
+      - name: Extract NextMatch 0.7.0
         run: |
-          set -euo pipefail
-          ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Nessun file ZIP del progetto trovato nella cartella principale del repository."
-            exit 1
-          fi
-          echo "Uso archivio: $ZIP_FILE"
-          mkdir -p source
-          unzip -q "$ZIP_FILE" -d source
-          if [ ! -f source/NextMatchAndroid/app/build.gradle.kts ]; then
-            echo "Struttura ZIP non riconosciuta: manca NextMatchAndroid/app/build.gradle.kts"
-            find source -maxdepth 3 -type f | head -80
-            exit 1
-          fi
+          unzip -q NextMatch_freelance_v0.7.0_redesign_source.zip -d source
+          test -f source/NextMatchAndroid/app/build.gradle.kts
 
-      - name: Build debug APK
+      - name: Build NextMatch APK
         run: gradle --no-daemon -p source/NextMatchAndroid assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-0.6.0-debug-apk
+          name: NextMatch-freelance-0.7.0
           path: source/NextMatchAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
