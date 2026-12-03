@@ -1,5 +1,5 @@
 
-name: Build NextMatch Android APK 1.6.3
+name: Build NextMatch Android APK 1.6.4
 
 on:
   workflow_dispatch:
@@ -42,22 +42,19 @@ jobs:
           gradle-version: '8.9'
 
       - name: Check source ZIP
+        shell: bash
         run: |
-          test -f "NextMatch-freelance-1.6.3-complete-source.zip"
+          set -e
+          test -f "NextMatch-freelance-1.6.4-guide-ux-source.zip"
 
       - name: Extract NextMatch source
         shell: bash
         run: |
           set -e
           mkdir -p source
-          unzip -q "NextMatch-freelance-1.6.3-complete-source.zip" -d source
-
-          SETTINGS_FILE="$(find source -name settings.gradle.kts -type f | head -n 1)"
-          test -n "$SETTINGS_FILE"
-
-          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Progetto trovato: $PROJECT_DIR"
+          unzip -q "NextMatch-freelance-1.6.4-guide-ux-source.zip" -d source
+          test -f source/settings.gradle.kts
+          echo "PROJECT_DIR=source" >> "$GITHUB_ENV"
 
       - name: Verify Android project
         shell: bash
@@ -68,15 +65,16 @@ jobs:
           test -f build.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
+          echo "Struttura Android verificata"
 
       - name: Verify version
         shell: bash
         run: |
           set -e
           cd "$PROJECT_DIR"
-          grep -q 'versionCode = 46' app/build.gradle.kts
-          grep -q 'versionName = "1.6.3"' app/build.gradle.kts
-          echo "Versione 1.6.3 verificata"
+          grep -q 'versionCode = 47' app/build.gradle.kts
+          grep -q 'versionName = "1.6.4"' app/build.gradle.kts
+          echo "Versione 1.6.4 verificata"
 
       - name: Build APK
         shell: bash
@@ -93,8 +91,8 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.6.3-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          name: NextMatch-freelance-1.6.4-APK
+          path: source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
           
