@@ -63,3 +63,12 @@ supabase functions deploy broadcast-guide-ai
 ```
 
 La funzione usa `OPENAI_API_KEY` già salvata nei Secrets Supabase. Non inserire mai la Secret key Supabase nell'app Android. La richiesta fotografica richiede login utente e accetta immagini JPG/PNG/WebP compresse.
+
+## Aggiornamento NextMatch 1.2.0 — Assistente Guide con foto
+Dopo aver aggiornato il progetto Android, pubblica la funzione aggiornata dal repository:
+
+```bash
+supabase functions deploy broadcast-guide-ai
+```
+
+Verifica che il secret `OPENAI_API_KEY` sia configurato nel progetto Supabase e che il modello indicato nella funzione sia disponibile per il tuo account API. Non inserire mai la secret key Supabase nell'app Android.

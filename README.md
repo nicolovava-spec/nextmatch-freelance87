@@ -1,6 +1,6 @@
 # NextMatch freelance — progetto Android
 
-**Release corrente: 1.1.0** · versionCode 28.
+**Release corrente: 1.3.1** · versionCode 32.
 
 Aprire `README_ANDROID.md` per istruzioni di build e installazione. Il progetto Android contiene gli asset web dell'app in `app/src/main/assets/` e il codice nativo in `app/src/main/java/`.
 
@@ -18,3 +18,7 @@ Restyling dell'interfaccia e nuova sezione GUIDE: libreria tecnica broadcast per
 
 ## v1.1.0 — Navigazione GUIDE e aggiornamento archivio partite
 La barra mobile mostra sempre Home, Lavori, Agenda, Partite e GUIDE. Il menu Altro raccoglie Economia, Spese, Aziende, Attrezzatura e Impostazioni. L'archivio risultati interroga le fonti configurate all'avvio, all'apertura della sezione Partite, al ritorno in primo piano e ogni sei ore mentre l'app resta aperta. Il controllo manuale e quello per singola partita sono collegati alle funzioni di aggiornamento. Diretta.it rimane un controllo esterno manuale e non viene letta automaticamente. I controlli periodici non girano quando l'app è chiusa; copertura e marcatori dipendono dalle fonti.
+
+
+## v1.3.1 — Libreria GUIDE ampliata e importazione sicura
+La libreria GUIDE comprende 57 schede tecniche e operative in 10 categorie, con ricerca locale, assistente AI collegabile a Supabase e domanda con foto da fotocamera/galleria. L’importazione backup unisce i record per ID senza cancellare i dati locali o quelli cloud non presenti nel backup; l’esito della sincronizzazione viene segnalato separatamente.

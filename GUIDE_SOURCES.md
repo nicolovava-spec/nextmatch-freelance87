@@ -27,3 +27,14 @@ La libreria GUIDE della versione 1.0.6 contiene 23 schede introduttive/operative
 - Le guide OCP 400 e Studer Vista 5 M2 puntano a copie consultabili dei manuali; verificare sempre revisione e corrispondenza con l'apparato sul campo.
 - Le schede Shotoku sono introduttive: modelli, controller e limiti meccanici cambiano tra installazioni.
 - La ricerca dell'Assistente Guide è locale, basata su parole chiave e corrispondenze pesate. Non invia testo a un modello AI generativo online.
+
+
+## Riferimenti aggiunti per la libreria 1.3.0
+- Grass Valley LDK 8000 User Guide: https://wwwapps.grassvalley.com/docs/Manuals/cameras/ldk8000/3922-496-31341.v01.b501.pdf
+- Ross Video Carbonite Documentation: https://www.rossvideo.com/support/product-documentation/carbonite/
+- Clear-Com Eclipse HX Knowledge Center: https://clearcom.com/Download-Center/Knowledge-Centers/Eclipse-HX-Knowledge-Center
+- AJA Ki Pro Ultra manual: https://www.aja.com/assets/support/files/4035/en/AJA_Ki_Pro_Ultra_Manual_v2.1r1.pdf
+- SMPTE Standards: https://www.smpte.org/standards
+- EBU R128: https://tech.ebu.ch/publications/r128
+- Shure Wireless Microphone System Basics: https://www.shure.com/en-US/insights/wireless-microphone-system-basics
+- European Commission RSPG report with typical outside-broadcast diagram: https://radio-spectrum-policy-group.ec.europa.eu/system/files/2023-03/RSPG13-540rev2_RSPG%20Report%20on%20Sectoral%20needs.pdf
