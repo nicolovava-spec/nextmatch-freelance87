@@ -1,5 +1,5 @@
 
-name: Build NextMatch Android APK 1.7.6
+name: Build NextMatch Android APK 1.7.7
 
 on:
   workflow_dispatch:
@@ -38,16 +38,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract NextMatch source
+      - name: Find and extract NextMatch 1.7.7
         shell: bash
         run: |
           set -e
 
-          ZIP_FILE="$(find . -type f -iname '*1.7.6*enciclopedia*source*.zip' -print -quit)"
+          ZIP_FILE="$(find . -type f -iname 'NextMatch-freelance-1.7.7-enciclopedia-broadcast-source.zip' -print -quit)"
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERRORE: ZIP NextMatch 1.7.6 non trovato nel repository."
-            echo "ZIP presenti:"
+            echo "ERRORE: ZIP NextMatch 1.7.7 non trovato."
+            echo "File ZIP disponibili:"
             find . -type f -iname '*.zip' -print
             exit 1
           fi
@@ -63,37 +63,52 @@ jobs:
             SETTINGS_FILE="$(find source -name settings.gradle -type f -print -quit)"
           fi
 
-          test -n "$SETTINGS_FILE"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERRORE: settings.gradle non trovato."
+            exit 1
+          fi
 
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Verify project version
+      - name: Verify Android project
         shell: bash
         run: |
           set -e
           cd "$PROJECT_DIR"
+
           test -f app/src/main/AndroidManifest.xml
-          grep -q 'versionCode = 59' app/build.gradle.kts
-          grep -q 'versionName = "1.7.6"' app/build.gradle.kts
+
+          if [ -f app/build.gradle.kts ]; then
+            grep -q 'versionCode = 60' app/build.gradle.kts
+            grep -q 'versionName = "1.7.7"' app/build.gradle.kts
+          elif [ -f app/build.gradle ]; then
+            grep -q 'versionCode 60' app/build.gradle
+            grep -q 'versionName "1.7.7"' app/build.gradle
+          else
+            echo "Configurazione Gradle app non trovata."
+            exit 1
+          fi
+
+          echo "Progetto NextMatch 1.7.7 verificato."
 
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
 
-      - name: Verify and stage APK
+      - name: Verify APK
         shell: bash
         run: |
           set -e
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.6.apk"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.6.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.7.apk"
+          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.7.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.7.6-APK
-          path: NextMatch-freelance-1.7.6.apk
+          name: NextMatch-freelance-1.7.7-APK
+          path: NextMatch-freelance-1.7.7.apk
           if-no-files-found: error
           retention-days: 30
           
