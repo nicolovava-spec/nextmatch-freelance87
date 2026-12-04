@@ -1,4 +1,4 @@
-name: Build NextMatch Android APK 1.8.4
+name: Build NextMatch Android APK 1.8.5
 
 on:
   workflow_dispatch:
@@ -23,9 +23,12 @@ jobs:
           java-version: '17'
 
       - name: Configure Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 35 platform and build tools
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
@@ -36,62 +39,33 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract NextMatch 1.8.4
+      - name: Verify project version and role lessons
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="$(find . -type f -iname 'NextMatch-freelance-1.8.4-broadcast-guide-photo.zip' -print -quit)"
-          if [ -n "$ZIP_FILE" ]; then
-            mkdir -p source
-            unzip -q "$ZIP_FILE" -d source
-            SEARCH_ROOT=source
-          else
-            SEARCH_ROOT=.
-          fi
-          SETTINGS_FILE="$(find "$SEARCH_ROOT" -name settings.gradle.kts -type f -print -quit)"
-          if [ -z "$SETTINGS_FILE" ]; then
-            SETTINGS_FILE="$(find source -name settings.gradle -type f -print -quit)"
-          fi
-          test -n "$SETTINGS_FILE"
-          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Verify project and content
-        shell: bash
-        run: |
-          set -euo pipefail
+          PROJECT_DIR="$(find . -name settings.gradle.kts -type f -print -quit | xargs dirname)"
+          test -n "$PROJECT_DIR"
           cd "$PROJECT_DIR"
-          test -f app/src/main/AndroidManifest.xml
-          grep -q 'versionCode = 67' app/build.gradle.kts
-          grep -q 'versionName = "1.8.4"' app/build.gradle.kts
-          grep -q 'OB Van — architettura completa' app/src/main/assets/app.js
-          grep -q 'Tektronix WFM 8200' app/src/main/assets/app.js
-          grep -q 'function waveformPhotoLabHtml' app/src/main/assets/app.js
-          grep -q '9 passaggi' app/src/main/assets/app.js
-          grep -q 'Ericsson AVP3000 Voyager' app/src/main/assets/app.js
-          grep -q 'GUIDE_CATEGORY_PHOTOS' app/src/main/assets/app.js
-          grep -q 'sdr-hdr-range-basics' app/src/main/assets/app.js
-          grep -q 'graphics-key-fill-workflow' app/src/main/assets/app.js
-          grep -q 'network-ip-checklist' app/src/main/assets/app.js
-          grep -q 'lighting-camera-basics' app/src/main/assets/app.js
+          grep -q 'versionCode = 68' app/build.gradle.kts
+          grep -q 'versionName = "1.8.5"' app/build.gradle.kts
+          grep -q 'ACADEMY_ROLE_FIELD_GUIDES' app/src/main/assets/app.js
+          grep -q 'role-training-phase' app/src/main/assets/style.css
+          for role in camera shader vision-mixer audio replay director floor-manager graphics engineer transmission utility production-assistant; do
+            grep -q "${role}:" app/src/main/assets/app.js || grep -q "'${role}':" app/src/main/assets/app.js
+          done
+          node --check app/src/main/assets/app.js
 
-      - name: Build APK
-        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
-
-      - name: Verify and stage APK
+      - name: Build debug APK
         shell: bash
         run: |
-          set -euo pipefail
-          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.4.apk"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.4.apk"
+          PROJECT_DIR="$(find . -name settings.gradle.kts -type f -print -quit | xargs dirname)"
+          gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.8.4-APK
-          path: NextMatch-freelance-1.8.4.apk
+          name: NextMatch-freelance-1.8.5-debug-apk
+          path: '**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
           retention-days: 30
           
