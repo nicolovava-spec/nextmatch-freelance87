@@ -1,4 +1,4 @@
-name: Build NextMatch Android APK 1.8.5 (fixed project detection)
+name: Build NextMatch Android APK 1.8.6 (fixed project detection)
 
 on:
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
           SEARCH_ROOT="$GITHUB_WORKSPACE"
           find_app_gradle() {
             find "$1" -type f -path '*/app/build.gradle.kts' -print | while IFS= read -r candidate; do
-              if grep -q 'versionName = "1.8.5"' "$candidate"; then
+              if grep -q 'versionName = "1.8.6"' "$candidate"; then
                 printf '%s\n' "$candidate"
                 break
               fi
@@ -50,7 +50,7 @@ jobs:
           }
           APP_GRADLE="$(find_app_gradle "$SEARCH_ROOT" | head -n 1 || true)"
           if [ -z "$APP_GRADLE" ]; then
-            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname 'NextMatch-freelance-1.8.5-broadcast-academy.zip' -print -quit)"
+            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname 'NextMatch-freelance-1.8.6-broadcast-academy.zip' -print -quit)"
             if [ -z "$ZIP_FILE" ]; then
               ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*.zip' -print -quit)"
             fi
@@ -62,7 +62,7 @@ jobs:
             fi
           fi
           if [ -z "$APP_GRADLE" ]; then
-            echo "ERRORE: non trovo app/build.gradle.kts con versionName 1.8.5. Carica i file estratti del progetto oppure lo ZIP 1.8.5 nel repository."
+            echo "ERRORE: non trovo app/build.gradle.kts con versionName 1.8.6. Carica i file estratti del progetto oppure lo ZIP 1.8.6 nel repository."
             find "$GITHUB_WORKSPACE" -maxdepth 4 -type f \( -name 'settings.gradle*' -o -name 'build.gradle*' \) -print | head -100
             exit 1
           fi
@@ -83,12 +83,26 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           test -f app/src/main/AndroidManifest.xml
-          grep -q 'versionCode = 68' app/build.gradle.kts
-          grep -q 'versionName = "1.8.5"' app/build.gradle.kts
+          grep -q 'versionCode = 69' app/build.gradle.kts
+          grep -q 'versionName = "1.8.6"' app/build.gradle.kts
           grep -q 'ACADEMY_ROLE_FIELD_GUIDES' app/src/main/assets/app.js
           grep -q 'role-training-phase' app/src/main/assets/style.css
-          grep -q 'Tektronix WFM 8200' app/src/main/assets/app.js
+          grep -q 'audio-loudness-r128-live' app/src/main/assets/app.js
+          grep -q 'rf-wireless-coordination-dropouts' app/src/main/assets/app.js
+          grep -q 'st2110-ip-troubleshooting-field' app/src/main/assets/app.js
+          grep -q 'sdi-sync-hybrid-ip-reference' app/src/main/assets/app.js
+          grep -q 'live-replay-operator-workflow' app/src/main/assets/app.js
+          grep -q 'lighting-led-flicker-slowmotion' app/src/main/assets/app.js
+          grep -q 'graphics-key-fill-alpha-practical' app/src/main/assets/app.js
+          grep -q 'contribution-srt-encoder-monitoring' app/src/main/assets/app.js
+          grep -q 'obvan-linecheck-commissioning' app/src/main/assets/app.js
+          grep -q 'GUIDE_CATEGORY_LOCAL_FALLBACKS' app/src/main/assets/app.js
           node --check app/src/main/assets/app.js
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build debug APK
         shell: bash
@@ -106,14 +120,14 @@ jobs:
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.5-debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.5-debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.6-debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.6-debug.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.8.5-debug-apk
-          path: NextMatch-freelance-1.8.5-debug.apk
+          name: NextMatch-freelance-1.8.6-debug-apk
+          path: NextMatch-freelance-1.8.6-debug.apk
           if-no-files-found: error
           retention-days: 30
           
