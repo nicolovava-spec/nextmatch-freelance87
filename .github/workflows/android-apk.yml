@@ -33,96 +33,89 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Find the actual 1.8.7 Android project (root or any ZIP)
+      - name: Locate complete NextMatch 1.8.7 Android project or extract ZIP
         id: locate
         shell: bash
         run: |
           set -euo pipefail
           SEARCH_ROOT="$GITHUB_WORKSPACE"
-          EXTRACT_ROOT="$RUNNER_TEMP/nextmatch-zip-candidates"
-          mkdir -p "$EXTRACT_ROOT"
 
-          find_valid_project() {
-            local root="$1"
-            while IFS= read -r -d '' gradle_file; do
-              local project_dir app_dir assets
-              app_dir="$(dirname "$gradle_file")"
-              project_dir="$(dirname "$app_dir")"
-              assets="$app_dir/src/main/assets/app.js"
-              if grep -Fq 'versionName = "1.8.7"' "$gradle_file" \
-                && [ -f "$project_dir/settings.gradle.kts" ] \
-                && [ -f "$project_dir/build.gradle.kts" ] \
-                && [ -f "$app_dir/src/main/AndroidManifest.xml" ] \
-                && [ -f "$assets" ] \
-                && grep -Fq 'ACADEMY_ROLE_FIELD_GUIDES' "$assets"; then
-                printf '%s\n' "$project_dir"
-                return 0
-              fi
-            done < <(find "$root" -type f -path '*/app/build.gradle.kts' -print0)
-            return 1
+          find_app_gradle() {
+            find "$1" -type f -path '*/app/build.gradle.kts' -print0 |
+              while IFS= read -r -d '' candidate; do
+                if grep -Fq 'versionName = "1.8.7"' "$candidate"; then
+                  printf '%s\n' "$candidate"
+                  break
+                fi
+              done
           }
 
-          PROJECT_DIR="$(find_valid_project "$SEARCH_ROOT" || true)"
+          APP_GRADLE="$(find_app_gradle "$SEARCH_ROOT" | head -n 1 || true)"
 
-          if [ -z "$PROJECT_DIR" ]; then
-            mapfile -d '' ZIP_FILES < <(find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print0 | sort -z)
-            echo "ZIP trovati nel repository: ${#ZIP_FILES[@]}"
-            index=0
-            for zip_file in "${ZIP_FILES[@]}"; do
-              index=$((index + 1))
-              candidate_dir="$EXTRACT_ROOT/candidate-$index"
-              mkdir -p "$candidate_dir"
-              echo "Controllo archivio: ${zip_file#$GITHUB_WORKSPACE/}"
-              if ! unzip -q "$zip_file" -d "$candidate_dir"; then
-                echo "Archivio non leggibile, salto."
-                continue
-              fi
-              PROJECT_DIR="$(find_valid_project "$candidate_dir" || true)"
-              if [ -n "$PROJECT_DIR" ]; then
-                echo "Progetto 1.8.7 valido trovato in: ${zip_file#$GITHUB_WORKSPACE/}"
-                break
-              fi
-            done
+          if [ -z "$APP_GRADLE" ]; then
+            mkdir -p "$RUNNER_TEMP/nextmatch-archives"
+            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print | grep -i 'nextmatch' | head -n 1 || true)"
+            if [ -z "$ZIP_FILE" ]; then
+              ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print -quit || true)"
+            fi
+
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Archivio trovato: $ZIP_FILE"
+              unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/nextmatch-archives"
+              SEARCH_ROOT="$RUNNER_TEMP/nextmatch-archives"
+              APP_GRADLE="$(find_app_gradle "$SEARCH_ROOT" | head -n 1 || true)"
+            fi
           fi
 
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERRORE: nessuna cartella o ZIP contiene il progetto Android 1.8.7 completo."
-            echo "Sono richiesti app/build.gradle.kts con versionName 1.8.7, settings.gradle.kts, build.gradle.kts, AndroidManifest.xml e app.js con ACADEMY_ROLE_FIELD_GUIDES."
-            echo "File ZIP disponibili:"
-            find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -printf '%p\n' | sort
+          if [ -z "$APP_GRADLE" ]; then
+            echo "ERRORE: non trovo il progetto Android NextMatch 1.8.7."
+            echo "Carica il contenuto completo dello ZIP oppure lo ZIP completo nel repository."
+            echo "Sono necessari app/build.gradle.kts, settings.gradle.kts e app/src/main/AndroidManifest.xml."
+            echo "File Gradle trovati:"
+            find "$GITHUB_WORKSPACE" -maxdepth 7 -type f \( -name 'settings.gradle*' -o -name 'build.gradle*' \) -print | head -150
+            echo "ZIP trovati:"
+            find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print | head -50
             exit 1
           fi
 
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Progetto selezionato: $PROJECT_DIR"
+          APP_DIR="$(dirname "$APP_GRADLE")"
+          PROJECT_DIR="$(dirname "$APP_DIR")"
 
-      - name: Verify project version and guide assets
+          test -f "$PROJECT_DIR/settings.gradle.kts" || {
+            echo "ERRORE: manca settings.gradle.kts in $PROJECT_DIR"
+            exit 1
+          }
+          test -f "$PROJECT_DIR/build.gradle.kts" || {
+            echo "ERRORE: manca build.gradle.kts in $PROJECT_DIR"
+            exit 1
+          }
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml" || {
+            echo "ERRORE: manca AndroidManifest.xml nel modulo app"
+            exit 1
+          }
+
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Progetto Android individuato: $PROJECT_DIR"
+
+      - name: Verify version and Shading Lab assets
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          test -f app/src/main/AndroidManifest.xml
+
           grep -Fq 'versionCode = 70' app/build.gradle.kts
           grep -Fq 'versionName = "1.8.7"' app/build.gradle.kts
-          grep -Fq 'ACADEMY_ROLE_FIELD_GUIDES' app/src/main/assets/app.js
-          grep -Fq 'role-training-phase' app/src/main/assets/style.css
-          grep -Fq 'audio-loudness-r128-live' app/src/main/assets/app.js
-          grep -Fq 'rf-wireless-coordination-dropouts' app/src/main/assets/app.js
-          grep -Fq 'st2110-ip-troubleshooting-field' app/src/main/assets/app.js
-          grep -Fq 'sdi-sync-hybrid-ip-reference' app/src/main/assets/app.js
-          grep -Fq 'live-replay-operator-workflow' app/src/main/assets/app.js
-          grep -Fq 'lighting-led-flicker-slowmotion' app/src/main/assets/app.js
-          grep -Fq 'graphics-key-fill-alpha-practical' app/src/main/assets/app.js
-          grep -Fq 'contribution-srt-encoder-monitoring' app/src/main/assets/app.js
-          grep -Fq 'obvan-linecheck-commissioning' app/src/main/assets/app.js
-          grep -Fq 'GUIDE_CATEGORY_PHOTOS' app/src/main/assets/app.js
-          grep -Fq 'camera-control-real-photos' app/src/main/assets/app.js
-          grep -Fq 'camera-step-photo' app/src/main/assets/app.js
-          grep -Fq 'academy-real-photo-strip' app/src/main/assets/app.js
-          test -f app/src/main/assets/GUIDE_PHOTO_CREDITS_1.8.7.txt
+          test -s app/src/main/assets/app.js
+          test -s app/src/main/assets/style.css
+          test -s app/src/main/assets/shading-volley-palazzetto.png
+          test -s app/src/main/assets/shading-football-day.png
+          test -s app/src/main/assets/shading-camera-feed.jpg
+
           node --check app/src/main/assets/app.js
+
+          echo "Versione 1.8.7, asset Shading Lab e sintassi JavaScript verificati."
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -133,7 +126,9 @@ jobs:
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
-        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
 
       - name: Verify and stage APK
         shell: bash
