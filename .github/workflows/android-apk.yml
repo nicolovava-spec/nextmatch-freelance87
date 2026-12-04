@@ -1,5 +1,4 @@
-
-name: Build NextMatch Android APK 1.8.2
+name: Build NextMatch Android APK 1.8.3
 
 on:
   workflow_dispatch:
@@ -37,13 +36,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract NextMatch 1.8.2
+      - name: Find and extract NextMatch 1.8.3
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="$(find . -type f -iname 'NextMatch-freelance-1.8.2-broadcast-roles-photo-guide.zip' -print -quit)"
+          ZIP_FILE="$(find . -type f -iname 'NextMatch-freelance-1.8.3-waveform-photo-course.zip' -print -quit)"
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERRORE: ZIP 1.8.2 non trovato."
+            echo "ERRORE: ZIP 1.8.3 non trovato."
             find . -type f -iname '*.zip' -print
             exit 1
           fi
@@ -63,10 +62,12 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           test -f app/src/main/AndroidManifest.xml
-          grep -q 'versionCode = 65' app/build.gradle.kts
-          grep -q 'versionName = "1.8.2"' app/build.gradle.kts
+          grep -q 'versionCode = 66' app/build.gradle.kts
+          grep -q 'versionName = "1.8.3"' app/build.gradle.kts
           grep -q 'OB Van — architettura completa' app/src/main/assets/app.js
           grep -q 'Tektronix WFM 8200' app/src/main/assets/app.js
+          grep -q 'function waveformPhotoLabHtml' app/src/main/assets/app.js
+          grep -q '9 passaggi' app/src/main/assets/app.js
           grep -q 'Ericsson AVP3000 Voyager' app/src/main/assets/app.js
 
       - name: Build APK
@@ -78,13 +79,14 @@ jobs:
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.2.apk"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.2.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.3.apk"
+          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.3.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.8.2-APK
-          path: NextMatch-freelance-1.8.2.apk
+          name: NextMatch-freelance-1.8.3-APK
+          path: NextMatch-freelance-1.8.3.apk
           if-no-files-found: error
           retention-days: 30
+          
