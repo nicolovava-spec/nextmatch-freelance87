@@ -1,5 +1,5 @@
 
-name: Build NextMatch Android APK 1.7.3
+name: Build NextMatch Android APK 1.7.5
 
 on:
   workflow_dispatch:
@@ -13,7 +13,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,9 +41,9 @@ jobs:
         shell: bash
         run: |
           set -e
-          test -f "NextMatch-freelance-1.7.3-ocp400-visual-lab-source.zip"
+          test -f "NextMatch-freelance-1.7.5-enciclopedia-pro-source.zip"
           mkdir -p source
-          unzip -q "NextMatch-freelance-1.7.3-ocp400-visual-lab-source.zip" -d source
+          unzip -q "NextMatch-freelance-1.7.5-enciclopedia-pro-source.zip" -d source
           SETTINGS_FILE="$(find source -name settings.gradle.kts -type f | head -n 1)"
           test -n "$SETTINGS_FILE"
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
@@ -57,8 +56,8 @@ jobs:
           cd "$PROJECT_DIR"
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
-          grep -q 'versionCode = 56' app/build.gradle.kts
-          grep -q 'versionName = "1.7.3"' app/build.gradle.kts
+          grep -q 'versionCode = 58' app/build.gradle.kts
+          grep -q 'versionName = "1.7.5"' app/build.gradle.kts
 
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -73,8 +72,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.7.3-APK
+          name: NextMatch-freelance-1.7.5-APK
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-          
