@@ -25,14 +25,10 @@ jobs:
           java-version: '17'
 
       - name: Configure Android SDK
-        shell: bash
         run: |
           set -e
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERRORE: sdkmanager non trovato"
-            exit 1
-          fi
+          test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
@@ -41,21 +37,15 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract NextMatch source
+      - name: Find and extract NextMatch
         shell: bash
         run: |
           set -e
 
-          echo "Cerco il pacchetto NextMatch 1.7.5..."
-
-          ZIP_FILE="$(find . -type f \
-            \( -iname '*1.7.5*enciclopedia*pro*.zip' \
-            -o -iname '*enciclopedia*pro*1.7.5*.zip' \) \
-            -print -quit)"
+          ZIP_FILE="$(find . -type f -iname '*1.7.5*enciclopedia*pro*.zip' -print -quit)"
 
           if [ -z "$ZIP_FILE" ]; then
             echo "ERRORE: ZIP NextMatch 1.7.5 non trovato."
-            echo "File ZIP presenti nel repository:"
             find . -type f -iname '*.zip' -print
             exit 1
           fi
@@ -72,59 +62,30 @@ jobs:
           fi
 
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERRORE: settings.gradle non trovato nello ZIP."
-            find source -maxdepth 4 -type f | head -100
+            echo "ERRORE: file settings Gradle non trovato."
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-
-          echo "Progetto individuato: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Verify Android project
-        shell: bash
+      - name: Verify project
         run: |
           set -e
           cd "$PROJECT_DIR"
-
-          if [ ! -f app/build.gradle.kts ] && [ ! -f app/build.gradle ]; then
-            echo "ERRORE: configurazione Gradle dell'app non trovata."
-            exit 1
-          fi
-
-          if [ ! -f app/src/main/AndroidManifest.xml ]; then
-            echo "ERRORE: AndroidManifest.xml non trovato."
-            exit 1
-          fi
-
-          echo "Progetto Android trovato correttamente."
-          echo "Controllo versione:"
-          grep -nE 'versionCode|versionName' app/build.gradle.kts app/build.gradle 2>/dev/null || true
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/build.gradle.kts || test -f app/build.gradle
+          echo "Progetto Android individuato."
 
       - name: Build APK
-        shell: bash
+        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+
+      - name: Verify APK
         run: |
           set -e
-          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
-
-      - name: Verify and prepare APK
-        shell: bash
-        run: |
-          set -e
-
-          APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -s "$APK_PATH" ]; then
-            echo "ERRORE: APK non generato."
-            find "$PROJECT_DIR/app/build/outputs" -type f 2>/dev/null || true
-            exit 1
-          fi
-
-          cp "$APK_PATH" "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.5.apk"
-
-          echo "APK generato:"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.5.apk"
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.5.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -133,4 +94,3 @@ jobs:
           path: NextMatch-freelance-1.7.5.apk
           if-no-files-found: error
           retention-days: 30
-          
