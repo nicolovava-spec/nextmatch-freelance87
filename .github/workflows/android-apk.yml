@@ -1,4 +1,4 @@
-name: Build NextMatch Android APK 1.8.6
+name: Build NextMatch Android APK 1.8.7
 
 on:
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Find the actual 1.8.6 Android project (root or any ZIP)
+      - name: Find the actual 1.8.7 Android project (root or any ZIP)
         id: locate
         shell: bash
         run: |
@@ -49,7 +49,7 @@ jobs:
               app_dir="$(dirname "$gradle_file")"
               project_dir="$(dirname "$app_dir")"
               assets="$app_dir/src/main/assets/app.js"
-              if grep -Fq 'versionName = "1.8.6"' "$gradle_file" \
+              if grep -Fq 'versionName = "1.8.7"' "$gradle_file" \
                 && [ -f "$project_dir/settings.gradle.kts" ] \
                 && [ -f "$project_dir/build.gradle.kts" ] \
                 && [ -f "$app_dir/src/main/AndroidManifest.xml" ] \
@@ -79,15 +79,15 @@ jobs:
               fi
               PROJECT_DIR="$(find_valid_project "$candidate_dir" || true)"
               if [ -n "$PROJECT_DIR" ]; then
-                echo "Progetto 1.8.6 valido trovato in: ${zip_file#$GITHUB_WORKSPACE/}"
+                echo "Progetto 1.8.7 valido trovato in: ${zip_file#$GITHUB_WORKSPACE/}"
                 break
               fi
             done
           fi
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERRORE: nessuna cartella o ZIP contiene il progetto Android 1.8.6 completo."
-            echo "Sono richiesti app/build.gradle.kts con versionName 1.8.6, settings.gradle.kts, build.gradle.kts, AndroidManifest.xml e app.js con ACADEMY_ROLE_FIELD_GUIDES."
+            echo "ERRORE: nessuna cartella o ZIP contiene il progetto Android 1.8.7 completo."
+            echo "Sono richiesti app/build.gradle.kts con versionName 1.8.7, settings.gradle.kts, build.gradle.kts, AndroidManifest.xml e app.js con ACADEMY_ROLE_FIELD_GUIDES."
             echo "File ZIP disponibili:"
             find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -printf '%p\n' | sort
             exit 1
@@ -104,8 +104,8 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           test -f app/src/main/AndroidManifest.xml
-          grep -Fq 'versionCode = 69' app/build.gradle.kts
-          grep -Fq 'versionName = "1.8.6"' app/build.gradle.kts
+          grep -Fq 'versionCode = 70' app/build.gradle.kts
+          grep -Fq 'versionName = "1.8.7"' app/build.gradle.kts
           grep -Fq 'ACADEMY_ROLE_FIELD_GUIDES' app/src/main/assets/app.js
           grep -Fq 'role-training-phase' app/src/main/assets/style.css
           grep -Fq 'audio-loudness-r128-live' app/src/main/assets/app.js
@@ -117,7 +117,11 @@ jobs:
           grep -Fq 'graphics-key-fill-alpha-practical' app/src/main/assets/app.js
           grep -Fq 'contribution-srt-encoder-monitoring' app/src/main/assets/app.js
           grep -Fq 'obvan-linecheck-commissioning' app/src/main/assets/app.js
-          grep -Fq 'GUIDE_CATEGORY_LOCAL_FALLBACKS' app/src/main/assets/app.js
+          grep -Fq 'GUIDE_CATEGORY_PHOTOS' app/src/main/assets/app.js
+          grep -Fq 'camera-control-real-photos' app/src/main/assets/app.js
+          grep -Fq 'camera-step-photo' app/src/main/assets/app.js
+          grep -Fq 'academy-real-photo-strip' app/src/main/assets/app.js
+          test -f app/src/main/assets/GUIDE_PHOTO_CREDITS_1.8.7.txt
           node --check app/src/main/assets/app.js
 
       - name: Set up Gradle 8.9
@@ -139,14 +143,14 @@ jobs:
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.6-debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.6-debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.7-debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.7-debug.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.8.6-debug-apk
-          path: NextMatch-freelance-1.8.6-debug.apk
+          name: NextMatch-freelance-1.8.7-debug-apk
+          path: NextMatch-freelance-1.8.7-debug.apk
           if-no-files-found: error
           retention-days: 30
           
