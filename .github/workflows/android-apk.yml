@@ -1,10 +1,9 @@
-name: Build NextMatch Android APK 1.8.6 (fixed project detection)
+name: Build NextMatch Android APK 1.8.6
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -25,55 +24,68 @@ jobs:
       - name: Configure Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android 35 platform and build tools
+      - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1)"
           test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses || true
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Locate project (works with nested folders or a ZIP in the repository)
+      - name: Locate complete Android project or extract uploaded ZIP
         id: locate
         shell: bash
         run: |
           set -euo pipefail
           SEARCH_ROOT="$GITHUB_WORKSPACE"
           find_app_gradle() {
-            find "$1" -type f -path '*/app/build.gradle.kts' -print | while IFS= read -r candidate; do
-              if grep -q 'versionName = "1.8.6"' "$candidate"; then
-                printf '%s\n' "$candidate"
-                break
-              fi
-            done
+            find "$1" -type f -path '*/app/build.gradle.kts' -print0 |
+              while IFS= read -r -d '' candidate; do
+                if grep -Fq 'versionName = "1.8.6"' "$candidate"; then
+                  printf '%s\n' "$candidate"
+                  break
+                fi
+              done
           }
+
           APP_GRADLE="$(find_app_gradle "$SEARCH_ROOT" | head -n 1 || true)"
+
           if [ -z "$APP_GRADLE" ]; then
-            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname 'NextMatch-freelance-1.8.6-broadcast-academy.zip' -print -quit)"
+            mkdir -p "$RUNNER_TEMP/nextmatch-archives"
+            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print | grep -i 'nextmatch' | head -n 1 || true)"
             if [ -z "$ZIP_FILE" ]; then
-              ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*.zip' -print -quit)"
+              ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print -quit || true)"
             fi
             if [ -n "$ZIP_FILE" ]; then
-              mkdir -p "$RUNNER_TEMP/nextmatch-source"
-              unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/nextmatch-source"
-              SEARCH_ROOT="$RUNNER_TEMP/nextmatch-source"
+              echo "Archivio trovato: $ZIP_FILE"
+              unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/nextmatch-archives"
+              SEARCH_ROOT="$RUNNER_TEMP/nextmatch-archives"
               APP_GRADLE="$(find_app_gradle "$SEARCH_ROOT" | head -n 1 || true)"
             fi
           fi
+
           if [ -z "$APP_GRADLE" ]; then
-            echo "ERRORE: non trovo app/build.gradle.kts con versionName 1.8.6. Carica i file estratti del progetto oppure lo ZIP 1.8.6 nel repository."
-            find "$GITHUB_WORKSPACE" -maxdepth 4 -type f \( -name 'settings.gradle*' -o -name 'build.gradle*' \) -print | head -100
+            echo "ERRORE: modulo Android app non trovato. Il repository deve contenere app/build.gradle.kts e app/src/main/AndroidManifest.xml, oppure uno ZIP NextMatch completo con questi file. I soli settings.gradle.kts e build.gradle.kts nella root non bastano."
+            echo "File Gradle individuati:"
+            find "$GITHUB_WORKSPACE" -maxdepth 6 -type f \( -name 'settings.gradle*' -o -name 'build.gradle*' \) -print | head -150
+            echo "Archivi ZIP individuati:"
+            find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print | head -50
             exit 1
           fi
+
           APP_DIR="$(dirname "$APP_GRADLE")"
           PROJECT_DIR="$(dirname "$APP_DIR")"
-          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
-            echo "ERRORE: trovato app/build.gradle.kts ma manca settings.gradle.kts in $PROJECT_DIR"
+          test -f "$PROJECT_DIR/settings.gradle.kts" || {
+            echo "ERRORE: trovato il modulo app ma manca settings.gradle.kts in $PROJECT_DIR"
             exit 1
-          fi
+          }
+          test -f "$PROJECT_DIR/build.gradle.kts" || {
+            echo "ERRORE: trovato il modulo app ma manca build.gradle.kts in $PROJECT_DIR"
+            exit 1
+          }
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Progetto individuato: $PROJECT_DIR"
+          echo "Progetto Android completo individuato: $PROJECT_DIR"
 
       - name: Verify project version and guide assets
         shell: bash
@@ -83,20 +95,20 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           test -f app/src/main/AndroidManifest.xml
-          grep -q 'versionCode = 69' app/build.gradle.kts
-          grep -q 'versionName = "1.8.6"' app/build.gradle.kts
-          grep -q 'ACADEMY_ROLE_FIELD_GUIDES' app/src/main/assets/app.js
-          grep -q 'role-training-phase' app/src/main/assets/style.css
-          grep -q 'audio-loudness-r128-live' app/src/main/assets/app.js
-          grep -q 'rf-wireless-coordination-dropouts' app/src/main/assets/app.js
-          grep -q 'st2110-ip-troubleshooting-field' app/src/main/assets/app.js
-          grep -q 'sdi-sync-hybrid-ip-reference' app/src/main/assets/app.js
-          grep -q 'live-replay-operator-workflow' app/src/main/assets/app.js
-          grep -q 'lighting-led-flicker-slowmotion' app/src/main/assets/app.js
-          grep -q 'graphics-key-fill-alpha-practical' app/src/main/assets/app.js
-          grep -q 'contribution-srt-encoder-monitoring' app/src/main/assets/app.js
-          grep -q 'obvan-linecheck-commissioning' app/src/main/assets/app.js
-          grep -q 'GUIDE_CATEGORY_LOCAL_FALLBACKS' app/src/main/assets/app.js
+          grep -Fq 'versionCode = 69' app/build.gradle.kts
+          grep -Fq 'versionName = "1.8.6"' app/build.gradle.kts
+          grep -Fq 'ACADEMY_ROLE_FIELD_GUIDES' app/src/main/assets/app.js
+          grep -Fq 'role-training-phase' app/src/main/assets/style.css
+          grep -Fq 'audio-loudness-r128-live' app/src/main/assets/app.js
+          grep -Fq 'rf-wireless-coordination-dropouts' app/src/main/assets/app.js
+          grep -Fq 'st2110-ip-troubleshooting-field' app/src/main/assets/app.js
+          grep -Fq 'sdi-sync-hybrid-ip-reference' app/src/main/assets/app.js
+          grep -Fq 'live-replay-operator-workflow' app/src/main/assets/app.js
+          grep -Fq 'lighting-led-flicker-slowmotion' app/src/main/assets/app.js
+          grep -Fq 'graphics-key-fill-alpha-practical' app/src/main/assets/app.js
+          grep -Fq 'contribution-srt-encoder-monitoring' app/src/main/assets/app.js
+          grep -Fq 'obvan-linecheck-commissioning' app/src/main/assets/app.js
+          grep -Fq 'GUIDE_CATEGORY_LOCAL_FALLBACKS' app/src/main/assets/app.js
           node --check app/src/main/assets/app.js
 
       - name: Set up Gradle 8.9
@@ -108,9 +120,7 @@ jobs:
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
-        run: |
-          set -euo pipefail
-          gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
 
       - name: Verify and stage APK
         shell: bash
@@ -123,7 +133,7 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.6-debug.apk"
           ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.6-debug.apk"
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NextMatch-freelance-1.8.6-debug-apk
