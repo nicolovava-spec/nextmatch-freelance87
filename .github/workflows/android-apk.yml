@@ -1,5 +1,5 @@
 
-name: Build NextMatch Android APK 1.7.9
+name: Build NextMatch Android APK 1.8.0
 
 on:
   workflow_dispatch:
@@ -37,13 +37,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract NextMatch 1.7.9
+      - name: Find and extract NextMatch 1.8.0
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="$(find . -type f -iname 'NextMatch-freelance-1.7.9-ob-van-field-manual-source.zip' -print -quit)"
+          ZIP_FILE="$(find . -type f -iname 'NextMatch-freelance-1.8.0-global-guide-search-source.zip' -print -quit)"
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERRORE: ZIP 1.7.9 non trovato."
+            echo "ERRORE: ZIP 1.8.0 non trovato."
             find . -type f -iname '*.zip' -print
             exit 1
           fi
@@ -63,8 +63,8 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           test -f app/src/main/AndroidManifest.xml
-          grep -q 'versionCode = 62' app/build.gradle.kts
-          grep -q 'versionName = "1.7.9"' app/build.gradle.kts
+          grep -q 'versionCode = 63' app/build.gradle.kts
+          grep -q 'versionName = "1.8.0"' app/build.gradle.kts
           grep -q 'OB Van — architettura completa' app/src/main/assets/app.js
           grep -q 'Tektronix WFM 8200' app/src/main/assets/app.js
           grep -q 'Ericsson AVP3000 Voyager' app/src/main/assets/app.js
@@ -78,13 +78,14 @@ jobs:
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.9.apk"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.7.9.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.0.apk"
+          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.0.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.7.9-APK
-          path: NextMatch-freelance-1.7.9.apk
+          name: NextMatch-freelance-1.8.0-APK
+          path: NextMatch-freelance-1.8.0.apk
           if-no-files-found: error
           retention-days: 30
+          
