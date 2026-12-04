@@ -55,7 +55,7 @@ jobs:
 
           if [ -z "$APP_GRADLE" ]; then
             mkdir -p "$RUNNER_TEMP/nextmatch-archives"
-            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname 'NextMatch-1.8.7-Shading-Lab-PIXEL-FIT.zip' -print -quit || true)"
+            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname 'NextMatch-1.8.7-Shading-Lab-OCP400-BARS-RGB-HOTFIX.zip' -print -quit || true)"
             if [ -z "$ZIP_FILE" ]; then
               ZIP_FILE="$(find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print0 | while IFS= read -r -d '' z; do if unzip -Z1 "$z" | grep -qE '(^|/)app/build.gradle.kts$'; then echo "$z"; break; fi; done)"
             fi
@@ -101,6 +101,9 @@ jobs:
           test -s app/src/main/assets/shade-scene-football-shadows.jpg
           test -s app/src/main/assets/shade-scene-football-evening.jpg
           node --check app/src/main/assets/app.js
+          grep -Fq 'shadeRgbPaint' app/src/main/assets/index.html
+          grep -Fq 'shadeBarsOverlay' app/src/main/assets/index.html
+          grep -Fq 'initShadingLabRgbBarsHotfix' app/src/main/assets/app.js
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
