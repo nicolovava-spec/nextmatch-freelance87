@@ -1,4 +1,4 @@
-name: Build NextMatch Android APK 1.8.8 — OCP 400 Real Shading
+name: Build NextMatch Android APK 1.8.9 — SOS Live + UX + Shading Lab
 
 on:
   workflow_dispatch:
@@ -34,22 +34,22 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Locate and extract exact NextMatch 1.8.8 source ZIP
+      - name: Locate and extract exact NextMatch 1.8.9 source ZIP
         id: locate
         shell: bash
         run: |
           set -euo pipefail
           PROJECT_DIR="$(find "$GITHUB_WORKSPACE" -type f -path '*/app/build.gradle.kts' -not -path '*/.gradle/*' -print -quit | xargs -r dirname | xargs -r dirname)"
           if [ -z "$PROJECT_DIR" ]; then
-            ZIP_FILE="$GITHUB_WORKSPACE/NextMatch-1.8.8-OCP400-REAL-SHADING.zip"
+            ZIP_FILE="$GITHUB_WORKSPACE/NextMatch-1.8.9-migliorata.zip"
             if [ ! -s "$ZIP_FILE" ]; then
-              echo "::error::Missing NextMatch-1.8.8-OCP400-REAL-SHADING.zip in repository root."
+              echo "::error::Missing NextMatch-1.8.9-migliorata.zip in repository root."
               find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' -print
               exit 1
             fi
-            mkdir -p "$RUNNER_TEMP/nextmatch-1.8.8-source"
-            unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/nextmatch-1.8.8-source"
-            PROJECT_DIR="$(find "$RUNNER_TEMP/nextmatch-1.8.8-source" -type f -path '*/app/build.gradle.kts' -print -quit | xargs -r dirname | xargs -r dirname)"
+            mkdir -p "$RUNNER_TEMP/nextmatch-1.8.9-source"
+            unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/nextmatch-1.8.9-source"
+            PROJECT_DIR="$(find "$RUNNER_TEMP/nextmatch-1.8.9-source" -type f -path '*/app/build.gradle.kts' -print -quit | xargs -r dirname | xargs -r dirname)"
           fi
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/build.gradle.kts"
@@ -57,20 +57,27 @@ jobs:
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "Project: $PROJECT_DIR"
 
-      - name: Verify OCP 400 Shading Lab source
+      - name: Verify NextMatch 1.8.9 source (SOS Live, UX, Shading Lab)
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          grep -Fq 'versionCode = 71' app/build.gradle.kts
-          grep -Fq 'versionName = "1.8.8"' app/build.gradle.kts
+          grep -Fq 'versionCode = 72' app/build.gradle.kts
+          grep -Fq 'versionName = "1.8.9"' app/build.gradle.kts
           grep -Fq 'id="shadeOcp400"' app/src/main/assets/index.html
           grep -Fq 'function academyOcpAction' app/src/main/assets/app.js
           grep -Fq 'function academyShadeRead' app/src/main/assets/app.js
-          test -s app/src/main/assets/shading-volley-palazzetto.png
-          test -s app/src/main/assets/shading-football-day.png
+          test -s app/src/main/assets/shading-volley-palazzetto.jpg
+          test -s app/src/main/assets/shading-football-day.jpg
+          grep -Fq 'id="sosChatCard"' app/src/main/assets/index.html
+          grep -Fq 'id="sosFab"' app/src/main/assets/index.html
+          grep -Fq 'id="mvClock"' app/src/main/assets/index.html
+          grep -Fq 'function renderSosChat' app/src/main/assets/app.js
+          grep -Fq 'function guideVideosHtml' app/src/main/assets/app.js
+          grep -Fq 'function guideNoResultsHtml' app/src/main/assets/app.js
+          grep -Fq 'NextMatch freelance · v1.8.9' app/src/main/assets/index.html
           node --check app/src/main/assets/app.js
 
       - name: Set up Gradle 8.9
@@ -92,14 +99,14 @@ jobs:
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.8-debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.8-debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.9-debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.8.9-debug.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NextMatch-freelance-1.8.8-OCP400-Real-Shading
-          path: NextMatch-freelance-1.8.8-debug.apk
+          name: NextMatch-freelance-1.8.9-SOS-Live-UX-Shading
+          path: NextMatch-freelance-1.8.9-debug.apk
           if-no-files-found: error
           retention-days: 30
           
