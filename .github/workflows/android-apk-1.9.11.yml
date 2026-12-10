@@ -1,4 +1,4 @@
-name: Build NextMatch Android APK 1.9.11 — Regia Mobile: ruoli + immagini vere + pannelli fedeli
+name: "Build NextMatch Android APK 1.9.11 — Regia Mobile: ruoli + immagini vere + pannelli fedeli"
 
 on:
   workflow_dispatch:
