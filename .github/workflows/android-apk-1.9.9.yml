@@ -162,7 +162,7 @@ jobs:
           grep -Fq 'function updateSportsScorersField' app/src/main/assets/app.js
           grep -Fq 'id="sportsScorersWrap"' app/src/main/assets/index.html
           grep -Fq 'fixture-team-scorers' app/src/main/assets/style.css
-          grep -Fq '1.9.9 — MARCATORI IN TESTATA' app/src/main/assets/style.css
+          grep -Fq '1.9.8 — MARCATORI IN TESTATA' app/src/main/assets/style.css
           grep -Fq 'function startSportsAutoTimer' app/src/main/assets/app.js
           grep -Fq 'id="workFixtureSuggest"' app/src/main/assets/index.html
           grep -Fq 'id="calendarFixtures"' app/src/main/assets/index.html
