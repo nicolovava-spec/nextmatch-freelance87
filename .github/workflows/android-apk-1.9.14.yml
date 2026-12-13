@@ -1,0 +1,362 @@
+name: "Build NextMatch Android APK 1.9.14 — Guide animate: guarda e fai"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Locate and extract NextMatch 1.9.14 source ZIP (tolerant to renamed / nested ZIP)
+        id: locate
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 1) Progetto gia estratto alla radice (come prima)
+          PROJECT_DIR="$(find "$GITHUB_WORKSPACE" -type f -path '*/app/build.gradle.kts' -not -path '*/.gradle/*' -print -quit | xargs -r dirname | xargs -r dirname)"
+          if [ -n "$PROJECT_DIR" ]; then
+            echo "Project already extracted at: $PROJECT_DIR"
+          fi
+          if [ -z "$PROJECT_DIR" ]; then
+            ZIP_FILE=""
+            ZIP_MATCH="exact"
+            # 2) Nome esatto in radice (come prima)
+            if [ -s "$GITHUB_WORKSPACE/NextMatch-1.9.14-migliorata.zip" ]; then
+              ZIP_FILE="$GITHUB_WORKSPACE/NextMatch-1.9.14-migliorata.zip"
+              echo "Found exact ZIP: $ZIP_FILE"
+            else
+              # 3) Qualsiasi NextMatch-1.9.14*.zip, anche rinominato da Android
+              #    ("NextMatch-1.9.14-migliorata (1).zip", " (2).zip", ...),
+              #    in radice e fino a 2 livelli di profondita; il piu recente vince.
+              #    -printf '%T@ %p' + sort numerico: l'ordinamento e per data di
+              #    modifica, e 'cut -d" " -f2-' conserva spazi e parentesi nel nome.
+              ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname 'NextMatch-1.9.14*.zip' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)"
+              if [ -n "$ZIP_FILE" ]; then
+                ZIP_MATCH="renamed-or-nested-1.9.14"
+                echo "::warning::Exact NextMatch-1.9.14-migliorata.zip not found in repository root; using renamed/nested match instead: $ZIP_FILE"
+              else
+                # 4) Ultima spiaggia: qualsiasi NextMatch-*-migliorata.zip piu recente.
+                #    Viene usato, ma la versione dentro lo zip viene stampata qui
+                #    sotto e il passo di verifica fallira se non e la 1.9.14, cosi
+                #    non si costruisce mai per sbaglio una versione vecchia.
+                ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname 'NextMatch-*-migliorata.zip' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)"
+                if [ -n "$ZIP_FILE" ]; then
+                  ZIP_MATCH="fallback-any-migliorata"
+                  echo "::warning::No NextMatch-1.9.14 ZIP found; falling back to most recent NextMatch-*-migliorata.zip: $ZIP_FILE"
+                fi
+              fi
+            fi
+            if [ -z "$ZIP_FILE" ] || [ ! -s "$ZIP_FILE" ]; then
+              echo "::error::Missing NextMatch-1.9.14-migliorata.zip in repository root."
+              echo "ZIP files found (maxdepth 2):"
+              find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' -print || true
+              echo "Files matching NextMatch* (maxdepth 3):"
+              find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname 'NextMatch*' -print || true
+              exit 1
+            fi
+            echo "Using ZIP file: $ZIP_FILE (match: $ZIP_MATCH)"
+            echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+            echo "zip_match=$ZIP_MATCH" >> "$GITHUB_OUTPUT"
+            mkdir -p "$RUNNER_TEMP/nextmatch-1.9.14-source"
+            unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/nextmatch-1.9.14-source"
+            PROJECT_DIR="$(find "$RUNNER_TEMP/nextmatch-1.9.14-source" -type f -path '*/app/build.gradle.kts' -print -quit | xargs -r dirname | xargs -r dirname)"
+            # Stampa la versione trovata dentro lo zip, prima della verifica.
+            if [ -n "$PROJECT_DIR" ] && [ -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+              echo "Version found inside ZIP:"
+              grep -E 'versionCode|versionName' "$PROJECT_DIR/app/build.gradle.kts" || true
+            fi
+          fi
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Project: $PROJECT_DIR"
+
+      - name: "Verify NextMatch 1.9.14 source (fedeltà dal vivo: Forá M/E1PGM-PST KEY/FLX, OCP AUTO IRIS RECALL STD. verde tenue, EVS F1-F9+F0 blocchi 1-2, Studer MUTE, Clear-Com LED rosso/verde, WFM 6.5in 1024x768, marcatori per lato, volley/basket solo risultato, marcatori ESPN, lega e competizione corrette, risultati live, suggerimenti partite, icona full-bleed, barra, grafica, Campo OB Van, SOS, Shading)"
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          grep -Fq 'versionCode = 87' app/build.gradle.kts
+          grep -Fq 'versionName = "1.9.14"' app/build.gradle.kts
+          grep -Fq 'id="shadeOcp400"' app/src/main/assets/index.html
+          grep -Fq 'function academyOcpAction' app/src/main/assets/app.js
+          grep -Fq 'function academyShadeRead' app/src/main/assets/app.js
+          test -s app/src/main/assets/shading-volley-palazzetto.jpg
+          test -s app/src/main/assets/shading-football-day.jpg
+          grep -Fq 'id="sosChatCard"' app/src/main/assets/index.html
+          grep -Fq 'id="sosFab"' app/src/main/assets/index.html
+          grep -Fq 'id="mvClock"' app/src/main/assets/index.html
+          grep -Fq 'function renderSosChat' app/src/main/assets/app.js
+          grep -Fq 'function guideVideosHtml' app/src/main/assets/app.js
+          grep -Fq 'function guideNoResultsHtml' app/src/main/assets/app.js
+          grep -Fq 'NextMatch freelance · v1.9.14' app/src/main/assets/index.html
+          grep -Fq 'function sosUniversalSearch' app/src/main/assets/app.js
+          grep -Fq 'function sosRunQuickSearch' app/src/main/assets/app.js
+          grep -Fq 'const SOS_CATS' app/src/main/assets/app.js
+          grep -Fq 'id="sosQuickAsk"' app/src/main/assets/index.html
+          grep -Fq 'id="sosChatSolutions"' app/src/main/assets/index.html
+          grep -Fq 'id="shadeConsole"' app/src/main/assets/index.html
+          grep -Fq 'function shadeConsoleRender' app/src/main/assets/app.js
+          grep -Fq 'function shadeConsoleUpdateLive' app/src/main/assets/app.js
+          grep -Fq "id:'srt-contribution'" app/src/main/assets/app.js
+          grep -Fq 'nextmatch-pwa-v1914' app/src/main/assets/sw.js
+          grep -Fq '1.9.2 — DESIGN SYSTEM' app/src/main/assets/style.css
+          grep -Fq 'brand-mark' app/src/main/assets/index.html
+          test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test -s app/src/main/res/mipmap-mdpi/ic_launcher.png
+          test -s app/src/main/assets/icons/icon-512.png
+          test -s app/src/main/assets/icons/icon-192.png
+          grep -Fq "id:'campo-controllo-camere-ocp400-tektronix'" app/src/main/assets/app.js
+          grep -Fq "id:'obvan-signal-flow'" app/src/main/assets/app.js
+          grep -Fq "id:'obvan-streamline-famiglia'" app/src/main/assets/app.js
+          grep -Fq "id:'obvan-intercom-tally'" app/src/main/assets/app.js
+          grep -Fq "id:'obvan-replay-evs'" app/src/main/assets/app.js
+          grep -Fq "id:'campo-calcio-camera-plan'" app/src/main/assets/app.js
+          grep -Fq 'function campoRelatedGuidesHtml' app/src/main/assets/app.js
+          grep -Fq 'CAMPO_GUIDE_MAP' app/src/main/assets/app.js
+          grep -Fq 'NextMatch freelance · v1.9.14' app/src/main/assets/index.html
+          grep -Fq '1.9.3 — BARRA INFERIORE SISTEMATA' app/src/main/assets/style.css
+          grep -Fq 'grid-template-columns:repeat(6,minmax(0,1fr))' app/src/main/assets/style.css
+          grep -Fq '#tabs>.nav-create{display:none' app/src/main/assets/style.css
+          grep -Fq 'padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))' app/src/main/assets/style.css
+          grep -Fq 'bottom:calc(64px + 16px + env(safe-area-inset-bottom,0px))' app/src/main/assets/style.css
+          grep -Fq 'background:#0a0f1a' app/src/main/assets/style.css
+          grep -Fq 'main:has(#moreMenu.open) .sos-fab' app/src/main/assets/style.css
+          grep -Fq 'function refreshSportsAuto' app/src/main/assets/app.js
+          grep -Fq 'function fetchFixturesForDate' app/src/main/assets/app.js
+          grep -Fq 'function suggestFixturesForWork' app/src/main/assets/app.js
+          grep -Fq 'function mergeScorers' app/src/main/assets/app.js
+          grep -Fq 'function isNoScorerSport' app/src/main/assets/app.js
+          grep -Fq 'function scorersBySide' app/src/main/assets/app.js
+          grep -Fq 'function headerTeamScorersHtml' app/src/main/assets/app.js
+          grep -Fq 'function updateSportsScorersField' app/src/main/assets/app.js
+          grep -Fq 'id="sportsScorersWrap"' app/src/main/assets/index.html
+          grep -Fq 'fixture-team-scorers' app/src/main/assets/style.css
+          grep -Fq '1.9.8 — MARCATORI IN TESTATA' app/src/main/assets/style.css
+          grep -Fq 'function startSportsAutoTimer' app/src/main/assets/app.js
+          grep -Fq 'id="workFixtureSuggest"' app/src/main/assets/index.html
+          grep -Fq 'id="calendarFixtures"' app/src/main/assets/index.html
+          grep -Fq '1.9.4 — RISULTATI LIVE' app/src/main/assets/style.css
+          grep -Fq 'sportsLive' app/src/main/assets/app.js
+          grep -Fq 'function espnLeagueCandidates' app/src/main/assets/app.js
+          grep -Fq 'ita.coppa_italia' app/src/main/assets/app.js
+          grep -Fq 'ita.w.1' app/src/main/assets/app.js
+          grep -Fq 'function headerScorersUnknownHtml' app/src/main/assets/app.js
+          grep -Fq 'function headerTeamScorersHtml' app/src/main/assets/app.js
+          grep -Fq 'function espnLeagueFromSportsDbLeague' app/src/main/assets/app.js
+          grep -Fq 'function correctCompetitionFromSportsDbLeague' app/src/main/assets/app.js
+          grep -Fq 'sportsEspnTried' app/src/main/assets/app.js
+          grep -Fq 'Marcatori non disponibili in nessuna fonte gratuita' app/src/main/assets/app.js
+          grep -Fq 'function readSportsScorers' app/src/main/assets/app.js
+          test -s app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          grep -Fq 'ic_launcher_background' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+          test -s app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
+          grep -Fq 'ic_launcher_background' app/src/main/res/values/ic_launcher_background.xml
+          grep -Fq '#0a0f1a' app/src/main/res/values/ic_launcher_background.xml
+          grep -Fq 'android:roundIcon="@mipmap/ic_launcher"' app/src/main/AndroidManifest.xml
+          grep -Fq 'function teamMatch' app/src/main/assets/app.js
+          grep -Fq 'function dateOffsets' app/src/main/assets/app.js
+          grep -Fq 'function parseScorerText' app/src/main/assets/app.js
+          grep -Fq 'data-quick-scorers' app/src/main/assets/app.js
+          grep -Fq 'function renderMoney' app/src/main/assets/app.js
+          grep -Fq 'id="moneyResidual"' app/src/main/assets/index.html
+          grep -Fq 'id="moneyByCompany"' app/src/main/assets/index.html
+          grep -Fq 'id="moneyDeadlines"' app/src/main/assets/index.html
+          grep -Fq 'const BROADCAST_DIRECTORY' app/src/main/assets/app.js
+          grep -Fq 'id="companySearch"' app/src/main/assets/index.html
+          grep -Fq 'id="companyDirectory"' app/src/main/assets/index.html
+          grep -Fq 'id="companyType"' app/src/main/assets/index.html
+          grep -Fq 'function renderCompanies' app/src/main/assets/app.js
+          grep -Fq 'function guideLevelKey' app/src/main/assets/app.js
+          grep -Fq 'id="guideLevelChips"' app/src/main/assets/index.html
+          grep -Fq 'id="guideStartHere"' app/src/main/assets/index.html
+          grep -Fq 'id="guideMostWanted"' app/src/main/assets/index.html
+          grep -Fq 'id="guidePathsStrip"' app/src/main/assets/index.html
+          grep -Fq 'function showToast' app/src/main/assets/app.js
+          grep -Fq 'id="nmToast"' app/src/main/assets/index.html
+          grep -Fq '1.9.6 — ECONOMIA, AZIENDE, GUIDE, CONFERME' app/src/main/assets/style.css
+          grep -Fq 'id="academyRegia"' app/src/main/assets/index.html
+          grep -Fq 'id="regiaRoot"' app/src/main/assets/index.html
+          grep -Fq 'data-academy-view="regia"' app/src/main/assets/index.html
+          grep -Fq 'function academyInitRegia' app/src/main/assets/app.js
+          grep -Fq 'function regiaRender' app/src/main/assets/app.js
+          grep -Fq 'function regiaAction' app/src/main/assets/app.js
+          grep -Fq 'const REGIA_VAN' app/src/main/assets/app.js
+          grep -Fq 'const REGIA_SCENARIOS' app/src/main/assets/app.js
+          grep -Fq 'Forá HVS-2000' app/src/main/assets/app.js
+          grep -Fq 'Studer Vista 5 M2' app/src/main/assets/app.js
+          grep -Fq '1.9.12 — REGIA MOBILE' app/src/main/assets/style.css
+          grep -Fq 'const REGIA_WORK_ROLES' app/src/main/assets/app.js
+          grep -Fq 'function regiaWorkRole' app/src/main/assets/app.js
+          grep -Fq 'function regiaRoleBarHtml' app/src/main/assets/app.js
+          grep -Fq 'function regiaStripHtml' app/src/main/assets/app.js
+          grep -Fq 'function regiaCamImgHtml' app/src/main/assets/app.js
+          grep -Fq 'function regiaImgSrc' app/src/main/assets/app.js
+          grep -Fq 'images/regia/calcio-stretta.jpg' app/src/main/assets/app.js
+          grep -Fq 'images/regia/concerto-larga.jpg' app/src/main/assets/app.js
+          test -s app/src/main/assets/images/regia/calcio-stretta.jpg
+          test -s app/src/main/assets/images/regia/concerto-larga.jpg
+          test -s app/src/main/assets/images/regia/news-conduttore.jpg
+          test -s app/src/main/assets/images/regia/ciclismo-moto.jpg
+          grep -Fq 'Come sul van' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-mode"' app/src/main/assets/app.js
+          grep -Fq 'rg-wfm-pic' app/src/main/assets/app.js
+          grep -Fq 'rg-ocp-knob' app/src/main/assets/style.css
+          grep -Fq 'rg-fader-v' app/src/main/assets/style.css
+          grep -Fq 'rg-rolebar' app/src/main/assets/style.css
+          grep -Fq 'rg-strip' app/src/main/assets/style.css
+          grep -Fq 'REGIA_ASSIST_KB' app/src/main/assets/app.js
+          grep -Fq 'function regiaAssistAsk' app/src/main/assets/app.js
+          grep -Fq 'function regiaAssistScore' app/src/main/assets/app.js
+          grep -Fq 'function regiaAssistLinks' app/src/main/assets/app.js
+          grep -Fq 'regiaAssistCtx' app/src/main/assets/app.js
+          grep -Fq 'id="regiaAssistant"' app/src/main/assets/index.html
+          grep -Fq 'data-regia-input="tbar"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-menu"' app/src/main/assets/app.js
+          grep -Fq 'data-regia-input="knob-' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-auto"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-wb"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-bars"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-preview"' app/src/main/assets/app.js
+          grep -Fq 'rg-ocp-lcd' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-fkey"' app/src/main/assets/app.js
+          grep -Fq 'data-regia-input="evs-lever"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-record"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="uplink-hpa"' app/src/main/assets/app.js
+          grep -Fq 'RIDONDANZA' app/src/main/assets/app.js
+          grep -Fq 'NON è il controller di puntamento' app/src/main/assets/app.js
+          grep -Fq 'V32LD' app/src/main/assets/app.js
+          grep -Fq 'data-regia="comms-shift"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="comms-micmute"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="comms-reply"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-gain"' app/src/main/assets/app.js
+          grep -Fq '1.9.12 — REGIA MOBILE' app/src/main/assets/style.css
+          grep -Fq '1.9.12 — FEDELTÀ DAL VIVO' app/src/main/assets/style.css
+          grep -Fq '1.9.14 — GUIDE ANIMATE GUARDA E FAI' app/src/main/assets/style.css
+          grep -Fq 'guideAnimHtml(g)' app/src/main/assets/app.js
+          grep -Fq 'lessonAnimHtml(l)' app/src/main/assets/app.js
+          grep -Fq 'GUIDE_ANIM_SCENES' app/src/main/assets/app.js
+          grep -Fq 'prefers-reduced-motion' app/src/main/assets/style.css
+          grep -Fq 'M/E1PGM' app/src/main/assets/app.js
+          grep -Fq 'data-regia="line"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="key"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="flx"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="nt"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="trans-rev"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="fader-limit"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="bus-disp"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="minimenu"' app/src/main/assets/app.js
+          grep -Fq 'RECALL STD.' app/src/main/assets/app.js
+          grep -Fq 'AUTO IRIS' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-lock"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-free"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ocp-files"' app/src/main/assets/app.js
+          grep -Fq 'data-regia-input="ocp-single"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-op1"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-op2"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-soft"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-shift"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-menu"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="evs-clear"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="aiso"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="atalk"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="apfl"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="asel"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="ainsrc"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-tile"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-preset"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-sweep"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-mag"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-power"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-capture"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="wfm-phys"' app/src/main/assets/app.js
+          grep -Fq 'SDI 1A' app/src/main/assets/app.js
+          grep -Fq '1024×768' app/src/main/assets/app.js
+          grep -Fq 'data-regia="asc-auto"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="route-src"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="route-dest"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="comms-vol"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="comms-fn"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="comms-keypad"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="monmode"' app/src/main/assets/app.js
+          grep -Fq 'rg-key-ov' app/src/main/assets/style.css
+          grep -Fq 'rg-wfm-status' app/src/main/assets/style.css
+          grep -Fq 'rg-ocp-single' app/src/main/assets/style.css
+          grep -Fq 'rg-ocp-files' app/src/main/assets/style.css
+          grep -Fq 'rg-evs-op' app/src/main/assets/style.css
+          grep -Fq 'rg-comms-lever' app/src/main/assets/style.css
+          grep -Fq 'data-regia="wfm-full"' app/src/main/assets/app.js
+          grep -Fq 'data-regia-input="wfm-input"' app/src/main/assets/app.js
+          grep -Fq 'data-regia-input="joy-x"' app/src/main/assets/app.js
+          grep -Fq 'data-regia="mute"' app/src/main/assets/app.js
+          grep -Fq 'rg-vistonics' app/src/main/assets/style.css
+          grep -Fq 'rg-ocp-joy' app/src/main/assets/style.css
+          grep -Fq 'rg-evs-lcd' app/src/main/assets/style.css
+          grep -Fq 'rg-asc' app/src/main/assets/style.css
+          grep -Fq 'regiaVecSvg' app/src/main/assets/app.js
+          grep -Fq 'SPG Mentor XL' app/src/main/assets/app.js
+          grep -Fq 'Quartz/Evertz' app/src/main/assets/app.js
+          grep -Fq 'function regiaTick' app/src/main/assets/app.js
+          grep -Fq '@media (min-width:900px)' app/src/main/assets/style.css
+          node --check app/src/main/assets/app.js
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+
+      - name: Verify and stage APK
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.9.14-debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/NextMatch-freelance-1.9.14-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextMatch-freelance-1.9.14-Guide-Animate
+          path: NextMatch-freelance-1.9.14-debug.apk
+          if-no-files-found: error
+          retention-days: 30
