@@ -22,13 +22,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort | tail -n 1 || true)"
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Locate or extract NextMatch source
         shell: bash
@@ -47,24 +55,12 @@ jobs:
           fi
           if [ -z "$PROJECT_DIR" ]; then
             echo "No extracted Android project found. Looking for NextMatch zip..."
-            ZIP_FILE=""
-            for name in \
-              "NextMatch-1.9.16-migliorata.zip" \
-              "NextMatch-1.9.16.zip" \
-              "nextmatch-1.9.16.zip"
-            do
-              FOUND="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -name "$name" | head -n 1 || true)"
-              if [ -n "$FOUND" ]; then
-                ZIP_FILE="$FOUND"
-                break
-              fi
-            done
+            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -name 'NextMatch-1.9.16-migliorata.zip' | head -n 1 || true)"
             if [ -z "$ZIP_FILE" ]; then
               ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*nextmatch*1.9.16*.zip' | head -n 1 || true)"
             fi
             if [ -z "$ZIP_FILE" ]; then
               echo "ERROR: NextMatch 1.9.16 zip not found in repository."
-              echo "Zip files found:"
               find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*.zip' | sort || true
               exit 1
             fi
@@ -73,7 +69,6 @@ jobs:
             rm -rf "$EXTRACT_DIR"
             mkdir -p "$EXTRACT_DIR"
             unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
-            echo "Extracted contents:"
             find "$EXTRACT_DIR" -maxdepth 4 -type f | sort | head -n 300
             CANDIDATE="$(find "$EXTRACT_DIR" -path '*/app/build.gradle.kts' -type f | head -n 1 || true)"
             if [ -z "$CANDIDATE" ]; then
