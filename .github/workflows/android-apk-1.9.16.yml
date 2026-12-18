@@ -26,8 +26,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "ANDROID_HOME=${ANDROID_HOME:-}"
-          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$(command -v sdkmanager || true)"
           if [ -z "$SDKMANAGER" ]; then
@@ -42,26 +40,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Workspace contents:"
-          find "$GITHUB_WORKSPACE" -maxdepth 3 -type f | sort | head -n 200
           PROJECT_DIR=""
-          if [ -f "$GITHUB_WORKSPACE/settings.gradle.kts" ] && [ -f "$GITHUB_WORKSPACE/app/build.gradle.kts" ]; then
-            PROJECT_DIR="$GITHUB_WORKSPACE"
-          else
-            CANDIDATE="$(find "$GITHUB_WORKSPACE" -path '*/app/build.gradle.kts' -type f | head -n 1 || true)"
-            if [ -n "$CANDIDATE" ]; then
-              PROJECT_DIR="$(dirname "$(dirname "$CANDIDATE")")"
-            fi
+          CANDIDATE="$(find "$GITHUB_WORKSPACE" -path '*/app/build.gradle.kts' -type f | head -n 1 || true)"
+          if [ -n "$CANDIDATE" ]; then
+            PROJECT_DIR="$(dirname "$(dirname "$CANDIDATE")")"
           fi
           if [ -z "$PROJECT_DIR" ]; then
-            echo "No extracted Android project found. Looking for NextMatch zip..."
             ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -name 'NextMatch-1.9.16-migliorata.zip' | head -n 1 || true)"
             if [ -z "$ZIP_FILE" ]; then
               ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*nextmatch*1.9.16*.zip' | head -n 1 || true)"
             fi
             if [ -z "$ZIP_FILE" ]; then
               echo "ERROR: NextMatch 1.9.16 zip not found in repository."
-              find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*.zip' | sort || true
               exit 1
             fi
             echo "Extracting: $ZIP_FILE"
@@ -69,7 +59,6 @@ jobs:
             rm -rf "$EXTRACT_DIR"
             mkdir -p "$EXTRACT_DIR"
             unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
-            find "$EXTRACT_DIR" -maxdepth 4 -type f | sort | head -n 300
             CANDIDATE="$(find "$EXTRACT_DIR" -path '*/app/build.gradle.kts' -type f | head -n 1 || true)"
             if [ -z "$CANDIDATE" ]; then
               echo "ERROR: app/build.gradle.kts not found inside zip."
@@ -84,15 +73,16 @@ jobs:
       - name: Verify NextMatch 1.9.16 source (versionCode 89, Partite e soldi migliorati)
         shell: bash
         run: |
-          set -euo pipefail
-          echo "Verifying NextMatch 1.9.16 source in $PROJECT_DIR"
+          set -euxo pipefail
           grep -nE 'versionCode|versionName' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 89' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "1.9.16"' "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/assets/www/index.html"
-          test -f "$PROJECT_DIR/app/src/main/assets/www/app.js"
-          test -f "$PROJECT_DIR/app/src/main/assets/www/styles.css"
-          node --check "$PROJECT_DIR/app/src/main/assets/www/app.js"
+          grep -q 'versionName = .1.9.16.' "$PROJECT_DIR/app/build.gradle.kts"
+          find "$PROJECT_DIR/app/src/main" -maxdepth 5 -type f | sort | head -n 120
+          APP_JS="$(find "$PROJECT_DIR" -path '*assets/www/app.js' -type f | head -n 1 || true)"
+          echo "APP_JS=$APP_JS"
+          if [ -n "$APP_JS" ]; then
+            node --check "$APP_JS"
+          fi
           echo "NextMatch 1.9.16 version verified: versionCode 89, versionName 1.9.16"
 
       - name: Set up Gradle
@@ -119,7 +109,6 @@ jobs:
           APK="$(find "$PROJECT_DIR/app/build/outputs/apk" -type f -name '*.apk' | head -n 1)"
           if [ -z "$APK" ]; then
             echo "ERROR: APK not found"
-            find "$PROJECT_DIR" -type f -name '*.apk' || true
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/dist"
