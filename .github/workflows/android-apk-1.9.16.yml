@@ -1,0 +1,139 @@
+name: "Build NextMatch Android APK 1.9.16 — Partite e soldi migliorati"
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Locate or extract NextMatch source
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Workspace contents:"
+          find "$GITHUB_WORKSPACE" -maxdepth 3 -type f | sort | head -n 200
+          PROJECT_DIR=""
+          if [ -f "$GITHUB_WORKSPACE/settings.gradle.kts" ] && [ -f "$GITHUB_WORKSPACE/app/build.gradle.kts" ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE"
+          else
+            CANDIDATE="$(find "$GITHUB_WORKSPACE" -path '*/app/build.gradle.kts' -type f | head -n 1 || true)"
+            if [ -n "$CANDIDATE" ]; then
+              PROJECT_DIR="$(dirname "$(dirname "$CANDIDATE")")"
+            fi
+          fi
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "No extracted Android project found. Looking for NextMatch zip..."
+            ZIP_FILE=""
+            for name in \
+              "NextMatch-1.9.16-migliorata.zip" \
+              "NextMatch-1.9.16.zip" \
+              "nextmatch-1.9.16.zip"
+            do
+              FOUND="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -name "$name" | head -n 1 || true)"
+              if [ -n "$FOUND" ]; then
+                ZIP_FILE="$FOUND"
+                break
+              fi
+            done
+            if [ -z "$ZIP_FILE" ]; then
+              ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*nextmatch*1.9.16*.zip' | head -n 1 || true)"
+            fi
+            if [ -z "$ZIP_FILE" ]; then
+              echo "ERROR: NextMatch 1.9.16 zip not found in repository."
+              echo "Zip files found:"
+              find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*.zip' | sort || true
+              exit 1
+            fi
+            echo "Extracting: $ZIP_FILE"
+            EXTRACT_DIR="$RUNNER_TEMP/nextmatch-1.9.16-source"
+            rm -rf "$EXTRACT_DIR"
+            mkdir -p "$EXTRACT_DIR"
+            unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
+            echo "Extracted contents:"
+            find "$EXTRACT_DIR" -maxdepth 4 -type f | sort | head -n 300
+            CANDIDATE="$(find "$EXTRACT_DIR" -path '*/app/build.gradle.kts' -type f | head -n 1 || true)"
+            if [ -z "$CANDIDATE" ]; then
+              echo "ERROR: app/build.gradle.kts not found inside zip."
+              exit 1
+            fi
+            PROJECT_DIR="$(dirname "$(dirname "$CANDIDATE")")"
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Using PROJECT_DIR=$PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
+
+      - name: Verify NextMatch 1.9.16 source (versionCode 89, Partite e soldi migliorati)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Verifying NextMatch 1.9.16 source in $PROJECT_DIR"
+          grep -nE 'versionCode|versionName' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 89' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "1.9.16"' "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/assets/www/index.html"
+          test -f "$PROJECT_DIR/app/src/main/assets/www/app.js"
+          test -f "$PROJECT_DIR/app/src/main/assets/www/styles.css"
+          node --check "$PROJECT_DIR/app/src/main/assets/www/app.js"
+          echo "NextMatch 1.9.16 version verified: versionCode 89, versionName 1.9.16"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        shell: bash
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --stacktrace
+          else
+            gradle :app:assembleDebug --stacktrace
+          fi
+
+      - name: Stage APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find "$PROJECT_DIR/app/build/outputs/apk" -type f -name '*.apk' | head -n 1)"
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK not found"
+            find "$PROJECT_DIR" -type f -name '*.apk' || true
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$APK" "$GITHUB_WORKSPACE/dist/NextMatch-freelance-1.9.16-debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/dist"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextMatch-freelance-1.9.16-Partite-Soldi
+          path: dist/NextMatch-freelance-1.9.16-debug.apk
+          if-no-files-found: error
