@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -15,16 +15,20 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Show workflow from zip
+      - name: Copy workflow from zip to root
         shell: bash
         run: |
           set -euo pipefail
           rm -rf /tmp/src
           mkdir -p /tmp/src
           unzip -q NextMatch-1.9.18-migliorata.zip -d /tmp/src
-          echo "===BEGIN_WORKFLOW_YML==="
-          cat -n /tmp/src/android-apk-1.9.18.yml
-          echo "===END_WORKFLOW_YML==="
-          grep -nE 'versionCode|versionName' /tmp/src/app/build.gradle.kts || true
-          ls -la /tmp/src/gradle/wrapper/ || true
-          cat /tmp/src/gradle/wrapper/gradle-wrapper.properties || true
+          cp /tmp/src/android-apk-1.9.18.yml ./android-apk-1.9.18-from-zip.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-apk-1.9.18-from-zip.yml
+          if git diff --cached --quiet; then
+            echo "Already copied"
+          else
+            git commit -m "Copy NextMatch 1.9.18 workflow from zip"
+            git push
+          fi
