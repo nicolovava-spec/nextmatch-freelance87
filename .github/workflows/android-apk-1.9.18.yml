@@ -15,97 +15,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Locate NextMatch 1.9.18 zip
-        id: locate
+      - name: Show workflow from zip
         shell: bash
         run: |
           set -euo pipefail
-          echo "Repository files:"
-          find . -maxdepth 2 -type f | sort
-          ZIP_FILE=""
-          if [ -f "NextMatch-1.9.18-migliorata.zip" ]; then
-            ZIP_FILE="NextMatch-1.9.18-migliorata.zip"
-          else
-            ZIP_FILE=$(find . -maxdepth 2 -type f -iname '*nextmatch*1.9.18*.zip' | head -n 1 | sed 's|^\./||')
-          fi
-          if [ -z "$ZIP_FILE" ] || [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: NextMatch-1.9.18-migliorata.zip not found in repository root."
-            echo "Upload the zip to the repository root and run this workflow again."
-            exit 1
-          fi
-          echo "Using zip: $ZIP_FILE"
-          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
-
-      - name: Extract source zip
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf nextmatch-1.9.18-source
-          mkdir -p nextmatch-1.9.18-source
-          unzip -q "${{ steps.locate.outputs.zip_file }}" -d nextmatch-1.9.18-source
-          echo "Extracted files:"
-          find nextmatch-1.9.18-source -maxdepth 3 -type f | sort | head -n 100
-
-      - name: Find Android project root
-        id: project
-        shell: bash
-        run: |
-          set -euo pipefail
-          GRADLEW=$(find nextmatch-1.9.18-source -type f -name gradlew | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found inside zip."
-            find nextmatch-1.9.18-source -maxdepth 4 -type f | sort
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$GRADLEW")
-          echo "Project dir: $PROJECT_DIR"
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-
-      - name: Verify version 1.9.18
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "${{ steps.project.outputs.project_dir }}"
-          echo "Checking app/build.gradle.kts"
-          grep -nE 'versionCode|versionName' app/build.gradle.kts || true
-          grep -E 'versionCode\s*=\s*91' app/build.gradle.kts
-          grep -E 'versionName\s*=\s*"1\.9\.18"' app/build.gradle.kts
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Build debug APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "${{ steps.project.outputs.project_dir }}"
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Prepare APK artifact
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          APK=$(find "${{ steps.project.outputs.project_dir }}" -type f -path '*/outputs/apk/debug/*.apk' | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "ERROR: debug APK not found."
-            find "${{ steps.project.outputs.project_dir }}" -type f -name '*.apk' | sort
-            exit 1
-          fi
-          cp "$APK" dist/NextMatch-freelance-1.9.18-debug.apk
-          ls -lh dist/
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NextMatch-freelance-1.9.18-Lavori-Erreciesse
-          path: dist/NextMatch-freelance-1.9.18-debug.apk
-          if-no-files-found: error
+          rm -rf /tmp/src
+          mkdir -p /tmp/src
+          unzip -q NextMatch-1.9.18-migliorata.zip -d /tmp/src
+          echo "===BEGIN_WORKFLOW_YML==="
+          cat -n /tmp/src/android-apk-1.9.18.yml
+          echo "===END_WORKFLOW_YML==="
+          grep -nE 'versionCode|versionName' /tmp/src/app/build.gradle.kts || true
+          ls -la /tmp/src/gradle/wrapper/ || true
+          cat /tmp/src/gradle/wrapper/gradle-wrapper.properties || true
