@@ -106,7 +106,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          grep -Fq 'versionCode = 91' app/build.gradle.kts
+          grep -Fq 'versionCode = 93' app/build.gradle.kts
           grep -Fq 'versionName = "1.9.20"' app/build.gradle.kts
           grep -Fq 'id="shadeOcp400"' app/src/main/assets/index.html
           grep -Fq 'function academyOcpAction' app/src/main/assets/app.js
