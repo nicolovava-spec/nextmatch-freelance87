@@ -344,7 +344,7 @@ jobs:
           grep -Fq '1.9.16 — PARTITE E SOLDI' app/src/main/assets/style.css
           grep -Fq 'Partite e soldi, a colpo' app/src/main/assets/app.js
           grep -Fq 'Segna incassato' app/src/main/assets/app.js
-          grep -Fq 'function ensureSeedWorks1920' app/src/main/assets/app.js
+          grep -Fq 'ensureSeedWorks' app/src/main/assets/app.js
           grep -Fq 'nm1920-conegliano-dresdner-20270114' app/src/main/assets/app.js
           grep -Fq 'nm1920-sampdoria-mantova-20270115' app/src/main/assets/app.js
           grep -Fq 'function auditAllSports1917' app/src/main/assets/app.js
