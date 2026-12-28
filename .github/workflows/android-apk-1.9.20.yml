@@ -28,7 +28,7 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
@@ -38,7 +38,7 @@ jobs:
         id: locate
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           # 1) Progetto gia estratto alla radice (come prima)
           PROJECT_DIR="$(find "$GITHUB_WORKSPACE" -type f -path '*/app/build.gradle.kts' -not -path '*/.gradle/*' -print -quit | xargs -r dirname | xargs -r dirname)"
           if [ -n "$PROJECT_DIR" ]; then
@@ -104,7 +104,7 @@ jobs:
         env:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           cd "$PROJECT_DIR"
           grep -Fq 'versionCode = 93' app/build.gradle.kts
           grep -Fq 'versionName = "1.9.20"' app/build.gradle.kts
@@ -366,7 +366,7 @@ jobs:
         env:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           cp "$APK" "$GITHUB_WORKSPACE/NextMatch-freelance-1.9.20-debug.apk"
